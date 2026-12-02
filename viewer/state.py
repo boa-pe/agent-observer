@@ -23,6 +23,20 @@ QUESTION_TOOLS = frozenset({
     "ask_followup_question",
 })
 
+# Notification types that need nothing from the user (state unchanged); mirrors is_info_notification in agents.c.
+INFO_NOTIFICATIONS = frozenset({
+    "auth_success",
+    "elicitation_complete",
+    "elicitation_response",
+    "agent_completed",
+    "quota_auto_resume_fired",
+    "quota_auto_resume_stale",
+    "quota_auto_resume_disabled",
+    "plugin_notification",
+    "shell_completed",
+    "shell_detached_completed",
+})
+
 DEFAULT_OFFLINE_TIMEOUT_MIN = 120
 
 
@@ -56,12 +70,16 @@ def map_event(
         return "working", f"denied {tool or 'tool'}", False
     if low in ("subagentstart", "subagentstop"):
         return None, None, True
+    if low == "elicitation":
+        return "waiting", "input needed", False
+    if low == "elicitationresult":
+        return "working", None, False
     if low == "permissionrequest":
         return "waiting", f"allow {tool or 'tool'}?", False
     if low == "notification":
-        if ntype_l == "idle_prompt":
+        if ntype_l in ("idle_prompt", "agent_idle"):
             return "idle", None, False
-        if ntype_l == "auth_success":
+        if ntype_l in INFO_NOTIFICATIONS:
             return None, None, True
         if ntype_l == "permission_prompt":
             return "waiting", "needs permission", False

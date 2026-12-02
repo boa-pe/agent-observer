@@ -45,12 +45,34 @@
         ]
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=PostToolUseFailure\" >/dev/null 2>&1 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PermissionRequest": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "v=$(grep -o '\"tool_*[nN]ame\" *: *\"[A-Za-z0-9_.:-]*' | head -n 1 | sed 's/.*\"//' | cut -c 1-40); curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=PermissionRequest&tool=$v\" >/dev/null 2>&1 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "v=$(grep -o '\"tool_*[nN]ame\" *: *\"[A-Za-z0-9_.:-]*' | head -n 1 | sed 's/.*\"//' | cut -c 1-40); curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=PermissionDenied&tool=$v\" >/dev/null 2>&1 || true",
             "timeout": 5
           }
         ]
@@ -67,12 +89,23 @@
         ]
       }
     ],
-    "Stop": [
+    "Elicitation": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=Stop\" >/dev/null 2>&1 || true",
+            "command": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=Elicitation\" >/dev/null 2>&1 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "ElicitationResult": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=ElicitationResult\" >/dev/null 2>&1 || true",
             "timeout": 5
           }
         ]
@@ -84,6 +117,40 @@
           {
             "type": "command",
             "command": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=SubagentStop\" >/dev/null 2>&1 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "auto",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=PreCompact\" >/dev/null 2>&1 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=Stop\" >/dev/null 2>&1 || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=StopFailure\" >/dev/null 2>&1 || true",
             "timeout": 5
           }
         ]

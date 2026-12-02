@@ -1,5 +1,5 @@
 {
-  "_comment": "GitHub Copilot CLI hooks. Save as <repo>/.github/hooks/agent-observer.json. Replace AGENT_ID and the host. `bash` runs on Linux/macOS, `powershell` on Windows; both always exit 0 so an unreachable device never denies a tool call. Hooks send only the event name, plus the tool name (tool/permission events) or the notification type (notifications), extracted locally from the hook JSON; the payload itself (prompts, tool input/output, paths, messages) is never sent.",
+  "_comment": "GitHub Copilot CLI hooks (same Copilot hook format as the VS Code agent, so this file serves both). Save as <repo>/.github/hooks/agent-observer.json (one repository) or ~/.copilot/hooks/agent-observer.json (all sessions); restart the CLI and trust the repository to load it. Replace AGENT_ID and the host. `bash` runs on Linux/macOS, `powershell` on Windows; both always exit 0 so an unreachable device never denies a tool call. Hooks send only the event name, plus the tool name (tool/permission events) or the notification type (notifications), extracted locally from the hook JSON; the payload itself (prompts, tool input/output, paths, messages) is never sent.",
   "version": 1,
   "hooks": {
     "sessionStart": [
@@ -34,6 +34,14 @@
         "timeoutSec": 5
       }
     ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "bash": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=postToolUseFailure\" >/dev/null 2>&1 || true",
+        "powershell": "curl.exe -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=postToolUseFailure\" | Out-Null; exit 0",
+        "timeoutSec": 5
+      }
+    ],
     "permissionRequest": [
       {
         "type": "command",
@@ -63,6 +71,15 @@
         "type": "command",
         "bash": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=subagentStop\" >/dev/null 2>&1 || true",
         "powershell": "curl.exe -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=subagentStop\" | Out-Null; exit 0",
+        "timeoutSec": 5
+      }
+    ],
+    "preCompact": [
+      {
+        "type": "command",
+        "matcher": "auto",
+        "bash": "curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=preCompact\" >/dev/null 2>&1 || true",
+        "powershell": "curl.exe -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=preCompact\" | Out-Null; exit 0",
         "timeoutSec": 5
       }
     ],

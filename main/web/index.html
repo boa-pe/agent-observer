@@ -454,10 +454,17 @@ $('setup').onclick = async () => {
    Privacy: the hook payload (prompt, tool input/output, file paths, messages) never leaves the machine. Hooks send
    only the event name, plus the tool name for tool/permission events and the notification type for notifications;
    those are extracted locally, limited to [A-Za-z0-9_.:-] and 40 chars, and passed in the URL. No request body. */
-const CLAUDE_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'SubagentStop', 'SessionEnd'];
-const VSCODE_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'SubagentStart', 'SubagentStop', 'Stop', 'SessionEnd'];
-const COPILOT_CLI_EVENTS = ['sessionStart', 'userPromptSubmitted', 'preToolUse', 'postToolUse', 'permissionRequest', 'notification', 'subagentStart', 'subagentStop', 'agentStop', 'errorOccurred', 'sessionEnd'];
-const GROK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'PermissionDenied', 'Notification', 'SubagentStart', 'SubagentStop', 'Stop', 'StopFailure', 'SessionEnd'];
+/* Every event that changes the shown state. PreCompact only for automatic compaction (mid-turn): a manual /compact
+   runs between turns and is not followed by Stop, so it would leave the agent stuck in "working". */
+const CLAUDE_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest', 'PermissionDenied', 'Notification', 'Elicitation', 'ElicitationResult', 'SubagentStop', 'PreCompact', 'Stop', 'StopFailure', 'SessionEnd'];
+/* GitHub Copilot (VS Code agent and Copilot CLI share one hook format): version 1 file, camelCase events, entries
+   directly in each event array, timeoutSec. Every event that changes the shown state; hosts skip the ones they lack. */
+const COPILOT_EVENTS = ['sessionStart', 'userPromptSubmitted', 'preToolUse', 'postToolUse', 'postToolUseFailure', 'permissionRequest', 'notification', 'subagentStart', 'subagentStop', 'preCompact', 'agentStop', 'errorOccurred', 'sessionEnd'];
+/* Grok Build terminal hooks: no PermissionRequest event; PreCompact is left out because its matcher is tested against
+   the tool name, so manual compactions could not be filtered out (see CLAUDE_EVENTS). */
+const GROK_EVENTS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionDenied', 'Notification', 'SubagentStart', 'SubagentStop', 'Stop', 'StopFailure', 'SessionEnd'];
+/* Matcher for events that must not fire on every trigger: compaction only when automatic (Claude Code, Copilot). */
+function hookMatcher(ev) { return /^precompact$/i.test(ev) ? 'auto' : null; }
 
 function hookUrl(ev) { return 'http://' + ($('hook-host').value || location.host) + '/api/hook/' + $('hook-agent').value + '?event=' + ev; }
 /* The one payload field an event needs, if any: query parameter name and the JSON key as a grep BRE (sh) and
@@ -490,25 +497,24 @@ function renderHook() {
   if (tab === 'claude') {
     const hooks = {};
     CLAUDE_EVENTS.forEach(ev => {
-      hooks[ev] = [{ hooks: [{ type:'command', command: bashCmd(ev), timeout: 5 }] }];
+      const m = hookMatcher(ev);
+      hooks[ev] = [Object.assign(m ? { matcher: m } : {}, { hooks: [{ type:'command', command: bashCmd(ev), timeout: 5 }] })];
     });
     code = JSON.stringify({ hooks }, null, 2);
     help = 'Merge into ~/.claude/settings.json (all sessions) or <project>/.claude/settings.json (one project). ' +
       'Command hooks run curl through bash (Git Bash on Windows) and fail silently when the device is off.';
-  } else if (tab === 'vscode') {
+  } else if (tab === 'vscode' || tab === 'copilot-cli') {
     const hooks = {};
-    VSCODE_EVENTS.forEach(ev => {
-      hooks[ev] = [{ hooks: [{ type:'command', command: bashCmd(ev), bash: bashCmd(ev), powershell: psCmd(ev), timeout: 5 }] }];
-    });
-    code = JSON.stringify({ hooks }, null, 2);
-    help = 'Save as <project>/.github/hooks/agent-observer.json (VS Code agent hooks). "bash" runs on Linux/macOS, "powershell" on Windows, "command" is the fallback for hosts that know neither. PermissionRequest/Notification fire only in newer VS Code builds; older ones show "waiting" for question tools only. Use either this file or the Copilot CLI one in a repo, not both.';
-  } else if (tab === 'copilot-cli') {
-    const hooks = {};
-    COPILOT_CLI_EVENTS.forEach(ev => {
-      hooks[ev] = [{ type:'command', bash: bashCmd(ev), powershell: psCmd(ev), timeoutSec: 5 }];
+    COPILOT_EVENTS.forEach(ev => {
+      const m = hookMatcher(ev);
+      hooks[ev] = [Object.assign({ type:'command' }, m ? { matcher: m } : {}, { bash: bashCmd(ev), powershell: psCmd(ev), timeoutSec: 5 })];
     });
     code = JSON.stringify({ version: 1, hooks }, null, 2);
-    help = 'Save as <repo>/.github/hooks/agent-observer.json for GitHub Copilot CLI. "bash" runs on Linux/macOS, "powershell" on Windows. Both always exit 0, so an unreachable device never denies a tool call.';
+    help = (tab === 'vscode'
+      ? 'Save as <project>/.github/hooks/agent-observer.json (one project, the folder must be trusted) or ~/.copilot/hooks/agent-observer.json (all sessions) for the VS Code Copilot agent. '
+      : 'Save as <repo>/.github/hooks/agent-observer.json (one repository, trust it once) or ~/.copilot/hooks/agent-observer.json (all sessions) for GitHub Copilot CLI; restart the CLI to load it. ') +
+      'VS Code and Copilot CLI use the same Copilot hook format, so one file serves both. "bash" runs on Linux/macOS, "powershell" on Windows. Both always exit 0, so an unreachable device never denies a tool call. ' +
+      'Copilot also reads .claude/settings.json: if that project already has the Claude Code hooks for another agent, Copilot will report to that agent too.';
   } else if (tab === 'grok') {
     /* command hooks, not "http": an http hook always POSTs the whole event JSON (tool input included) */
     const hooks = {};

@@ -56,17 +56,6 @@
         ]
       }
     ],
-    "PermissionRequest": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "v=$(grep -o '\"tool_*[nN]ame\" *: *\"[A-Za-z0-9_.:-]*' | head -n 1 | sed 's/.*\"//' | cut -c 1-40); curl -s -m 2 --connect-timeout 1 -X POST \"http://agent-observer.local/api/hook/AGENT_ID?event=PermissionRequest&tool=$v\" >/dev/null 2>&1 || true",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
     "PermissionDenied": [
       {
         "hooks": [

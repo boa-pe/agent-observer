@@ -119,9 +119,11 @@ reached it keeps retrying with back-off (up to 30 s); use setup mode to add a ne
 1. In the web UI, add an agent with a display name and a short id (e.g. `backend`).
 2. Open *Connect an agent*, pick the agent and the tab for your tool, copy the JSON.
 3. Claude Code: merge into `~/.claude/settings.json` (see [`examples/claude-settings-hooks.json`](examples/claude-settings-hooks.json)).
-   VS Code / Copilot CLI: save as `.github/hooks/agent-observer.json` in the repo (see
-   [`examples/vscode-hooks-agent-observer.json`](examples/vscode-hooks-agent-observer.json) and
-   [`examples/copilot-cli-hooks-agent-observer.json`](examples/copilot-cli-hooks-agent-observer.json)).
+   VS Code / Copilot CLI: save as `.github/hooks/agent-observer.json` in the repo or `~/.copilot/hooks/agent-observer.json`
+   for all sessions (see [`examples/vscode-hooks-agent-observer.json`](examples/vscode-hooks-agent-observer.json) and
+   [`examples/copilot-cli-hooks-agent-observer.json`](examples/copilot-cli-hooks-agent-observer.json)). Both use the
+   current Copilot hook format (`"version": 1`, camelCase events, `timeoutSec`), which VS Code and Copilot CLI share,
+   so one file serves both.
    Grok: save as `~/.grok/hooks/agent-observer.json` or `<project>/.grok/hooks/agent-observer.json`
    (see [`examples/grok-hooks-agent-observer.json`](examples/grok-hooks-agent-observer.json)); project hooks
    must be trusted once with `/hooks-trust`.
@@ -142,7 +144,7 @@ The generated configuration works unchanged on Windows, Linux and macOS:
 
 - **Claude Code** uses command hooks (`"type": "command"`) that run `curl` through bash (Git Bash on Windows,
   which Claude Code needs anyway). They run silently and always exit 0, so an unreachable device never fails a hook.
-- **VS Code / Copilot CLI** hooks carry both a `bash` and a `powershell` command and the host picks the one for its
+- **VS Code / Copilot CLI** hooks (Copilot hook format) carry both a `bash` and a `powershell` command and the host picks the one for its
   platform. The PowerShell variant calls `curl.exe` (plain `curl` is an alias of `Invoke-WebRequest` in Windows
   PowerShell), reads the hook JSON via `$input` where it needs the tool name or notification type, discards the
   output with `Out-Null` (curl.exe cannot write to `/dev/null`) and always exits 0, because a non-zero `preToolUse`
@@ -170,12 +172,17 @@ Event mapping:
 | Event | State |
 |---|---|
 | `SessionStart` | idle |
-| `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PermissionDenied` | working |
+| `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `PreCompact`, `PermissionDenied`, `ElicitationResult` | working |
 | `SubagentStart`, `SubagentStop` | unchanged (Claude Code also runs short background agents after `Stop`) |
-| `PreToolUse` for `AskUserQuestion` / `ExitPlanMode`, `PermissionRequest`, `Notification` | **waiting** |
+| `PreToolUse` for `AskUserQuestion` / `ExitPlanMode` / `ask_user`, `PermissionRequest`, `Elicitation`, `Notification` | **waiting** |
+| `Notification` with `idle_prompt` / `agent_idle` | idle |
+| `Notification` with `auth_success`, `elicitation_complete`, `elicitation_response`, `agent_completed`, `quota_auto_resume_*`, `plugin_notification`, `shell_completed`, `shell_detached_completed` | unchanged |
 | `Stop`, `agentStop` | idle (or waiting, see `AO_STOP_IS_WAITING`) |
 | `ErrorOccurred`, `StopFailure` | error |
 | `SessionEnd` | offline |
+
+The generated Claude Code and Copilot templates hook `PreCompact` only for automatic compaction (matcher `auto`):
+a manual `/compact` runs between turns and no `Stop` follows it, so it would leave the agent in *working*.
 
 Agents with no events for 30 min are marked offline (which also triggers automatic selection). The timeout (0-240 min, 0 = never) is set in the web UI
 (*Monitored agents* card, *Offline after*) and kept across reboots.

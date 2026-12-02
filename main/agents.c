@@ -345,6 +345,21 @@ static bool is_question_tool(const char *tool)
     return false;
 }
 
+/* Notification types that need nothing from the user: the state stays as it is. Claude Code: auth, finished
+ * elicitations, quota auto-resume, plugins, background agents; Copilot CLI: background shells and agents. */
+static bool is_info_notification(const char *ntype)
+{
+    static const char *types[] = {
+        "auth_success", "elicitation_complete", "elicitation_response", "agent_completed",
+        "quota_auto_resume_fired", "quota_auto_resume_stale", "quota_auto_resume_disabled", "plugin_notification",
+        "shell_completed", "shell_detached_completed",
+    };
+    for (size_t i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+        if (strcasecmp(ntype, types[i]) == 0) return true;
+    }
+    return false;
+}
+
 static void log_event(const char *id, const char *ev, const char *tool, const char *sid, int state)
 {
     LOCK();
@@ -429,14 +444,19 @@ esp_err_t agents_handle_hook(const char *id, const char *event, const char *tool
          * agents after a turn has ended - their SubagentStop arrived after Stop and left the
          * observer stuck in "working". */
         keep = true;
+    } else if (!strcasecmp(ev, "Elicitation")) { /* Claude Code: an MCP server asks the user for input */
+        st = AGENT_STATE_WAITING; detail = "input needed";
+    } else if (!strcasecmp(ev, "ElicitationResult")) {
+        st = AGENT_STATE_WORKING;
     } else if (!strcasecmp(ev, "PermissionRequest")) {
         st = AGENT_STATE_WAITING;
         snprintf(dbuf, sizeof(dbuf), "allow %s?", tool[0] ? tool : "tool");
         detail = dbuf;
     } else if (!strcasecmp(ev, "Notification")) {
-        if (!strcasecmp(ntype, "idle_prompt") || strstr(msg, "waiting for your input")) {
+        if (!strcasecmp(ntype, "idle_prompt") || !strcasecmp(ntype, "agent_idle") || /* agent_idle: Copilot CLI */
+            strstr(msg, "waiting for your input")) {
             st = AGENT_STATE_IDLE;
-        } else if (!strcasecmp(ntype, "auth_success")) {
+        } else if (is_info_notification(ntype)) {
             keep = true; /* informational, nothing to do for the user */
         } else {
             st = AGENT_STATE_WAITING;

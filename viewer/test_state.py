@@ -32,6 +32,17 @@ class MapEventTests(unittest.TestCase):
     def test_notification_ntypes(self):
         self.assertEqual(map_event("Notification", ntype="idle_prompt")[0], "idle")
         self.assertEqual(map_event("Notification", ntype="auth_success")[2], True)
+        # Copilot CLI notification types
+        self.assertEqual(map_event("notification", ntype="agent_idle")[0], "idle")
+        for nt in ("shell_completed", "shell_detached_completed", "agent_completed"):
+            self.assertEqual(map_event("notification", ntype=nt), (None, None, True))
+        self.assertEqual(map_event("postToolUseFailure")[0], "working")
+        self.assertEqual(map_event("preCompact")[0], "working")
+        # Claude Code MCP elicitations and informational notifications
+        self.assertEqual(map_event("Elicitation"), ("waiting", "input needed", False))
+        self.assertEqual(map_event("ElicitationResult")[0], "working")
+        self.assertEqual(map_event("Notification", ntype="quota_auto_resume_fired")[2], True)
+        self.assertEqual(map_event("Notification", ntype="agent_needs_input")[0], "waiting")
         st, detail, _ = map_event("Notification", ntype="permission_prompt")
         self.assertEqual(st, "waiting")
         self.assertEqual(detail, "needs permission")
